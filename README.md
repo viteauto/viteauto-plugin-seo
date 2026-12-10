@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/viteauto/viteauto-plugin-seo/actions/workflows/ci.yml/badge.svg)](https://github.com/viteauto/viteauto-plugin-seo/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/viteauto-plugin-seo.svg)](https://www.npmjs.com/package/viteauto-plugin-seo)
+[![npm scoped](https://img.shields.io/npm/v/@viteauto/plugin-seo.svg?label=npm%20%40viteauto)](https://www.npmjs.com/package/@viteauto/plugin-seo)
 [![license](https://img.shields.io/npm/l/viteauto-plugin-seo.svg)](https://github.com/viteauto/viteauto-plugin-seo/blob/main/LICENSE)
 
 在 **Vite 构建完成**（`closeBundle`）后，自动扫描 `dist/` 中的 HTML，生成 `sitemap.xml` 与 `robots.txt`，并把 SEO meta / link 标签写回每个页面。
@@ -30,7 +31,12 @@
 
 ```bash
 npm i -D viteauto-plugin-seo
+# 等价别名（同一份代码）：
+# npm i -D @viteauto/plugin-seo
+# npm i -D plugin-seo
 ```
+
+三个包名同步发布同一版本，内容完全一致，选任意一个都可以，混用会装出重复副本，建议只保留一个。
 
 ## 最小用法（零配置，除 siteUrl 外）
 
