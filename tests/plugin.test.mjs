@@ -19,7 +19,7 @@ test.after(async () => {
   await Promise.all(roots.map(cleanup))
 })
 
-test('零配置：生成 sitemap/robots 并注入 description、robots、keywords、canonical', async () => {
+test('零配置：生成 sitemap/robots 并注入 description、robots、canonical', async () => {
   const root = await fixture()
   await runSeo(root)
 
@@ -32,8 +32,21 @@ test('零配置：生成 sitemap/robots 并注入 description、robots、keyword
   assert.equal(robots, 'User-agent: *\nAllow: /\n\nSitemap: https://example.com/sitemap.xml\n')
   assert.match(html, /<meta name="description" content="首页">/)
   assert.match(html, /<meta name="robots" content="index,follow">/)
-  assert.match(html, /<meta name="keywords" content="">/)
+  // 未配置 keywords 时不应插入空标签
+  assert.doesNotMatch(html, /<meta name="keywords"/)
   assert.match(html, /<link rel="canonical" href="https:\/\/example\.com\/">/)
+})
+
+test('配置 keywords 后注入内容，页面手写 keywords 则保留', async () => {
+  const root = await fixture({
+    'index.html': '<!doctype html><html><head><title>首页</title></head></html>',
+    'keep.html':
+      '<!doctype html><html><head><title>保留</title><meta name="keywords" content="手写,词"></head></html>',
+  })
+  await runSeo(root, { keywords: ['a', 'b'] })
+
+  assert.match(await readDist(root, 'index.html'), /<meta name="keywords" content="a, b">/)
+  assert.match(await readDist(root, 'keep.html'), /<meta name="keywords" content="手写,词">/)
 })
 
 test('Vite base 与 prettyUrls:false 一起决定页面 URL', async () => {
@@ -423,6 +436,35 @@ test('skipNoindexInSitemap:false 保留 noindex 页面', async () => {
     metaRobots: 'noindex',
   })
   assert.match(await readDist(root, 'sitemap.xml'), /<loc>https:\/\/example\.com\/private<\/loc>/)
+})
+
+test('页面自己手写 noindex 时同样不进 sitemap', async () => {
+  const root = await fixture({
+    'index.html': '<!doctype html><html><head><title>首页</title></head></html>',
+    'secret.html':
+      '<!doctype html><html><head><title>私密</title><meta name="robots" content="noindex"></head></html>',
+  })
+  await runSeo(root)
+
+  assert.doesNotMatch(await readDist(root, 'sitemap.xml'), /\/secret/)
+  assert.match(await readDist(root, 'secret.html'), /content="noindex"/)
+})
+
+test('输出目录没有 HTML 时给出警告且不报错', async () => {
+  const root = await createFixture({})
+  roots.push(root)
+
+  const warns = []
+  const original = console.warn
+  console.warn = (message) => warns.push(String(message))
+  try {
+    await runSeo(root)
+  } finally {
+    console.warn = original
+  }
+
+  assert.ok(warns.some((message) => message.includes('未找到任何 HTML 文件')))
+  assert.equal(await existsInDist(root, 'sitemap.xml'), false)
 })
 
 test('excludeFromSitemap 只影响 sitemap，页面仍注入 meta', async () => {

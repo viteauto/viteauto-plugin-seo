@@ -3,7 +3,7 @@ import path from 'node:path'
 import type { ConfigEnv, Plugin, ResolvedConfig } from 'vite'
 import type { AlternateLink } from './html'
 import type { ResolvedSeoOptions, SeoOptions, SeoPage } from './types'
-import { applySeoMeta } from './html'
+import { applySeoMeta, readMetaRobots } from './html'
 import { buildRobotsTxt, buildSitemap, buildSitemapIndex } from './generators'
 import {
   buildAbsoluteUrl,
@@ -143,6 +143,12 @@ export function seo(input: SeoOptionsInput): Plugin {
 
       // 1. 扫描并筛选页面
       const htmlFiles = await findHtmlFiles(outDir)
+      if (htmlFiles.length === 0) {
+        logWarn(
+          `在输出目录中未找到任何 HTML 文件，已跳过 SEO 生成：${outDir}（请确认 build.outDir 或 outDir 配置是否正确）`,
+        )
+        return
+      }
       const pages: SeoPage[] = []
       let excluded = 0
       for (const file of htmlFiles) {
@@ -172,7 +178,7 @@ export function seo(input: SeoOptionsInput): Plugin {
       }
 
       // sitemap 的排除范围比 meta 注入更窄：只排除指定路由与 noindex 页面
-      const sitemapPages = pages.filter((page) => {
+      let sitemapPages = pages.filter((page) => {
         if (options.excludeFromSitemap.some((matcher) => matchesRoute(page.route, matcher))) {
           return false
         }
@@ -203,6 +209,8 @@ export function seo(input: SeoOptionsInput): Plugin {
       // 2. 回写每个页面的 SEO meta；单页失败不影响整体构建
       let injected = 0
       let failed = 0
+      // 页面自己手写的 noindex 同样不该进 sitemap，注入后按最终内容判定
+      const noindexFiles = new Set<string>()
       await runWithConcurrency(metaPages, options.concurrency, async (page) => {
         try {
           const html = await readFile(page.file, 'utf-8')
@@ -252,6 +260,9 @@ export function seo(input: SeoOptionsInput): Plugin {
               /* 保留扫描时的时间即可 */
             }
           }
+          if (options.skipNoindexInSitemap && includesNoindex(readMetaRobots(next))) {
+            noindexFiles.add(page.fileRel)
+          }
         } catch (error) {
           logWarn(
             `页面 meta 注入失败（${page.fileRel}）：${error instanceof Error ? error.message : String(error)}`,
@@ -261,6 +272,10 @@ export function seo(input: SeoOptionsInput): Plugin {
       })
 
       // 3. 生成 sitemap 与 robots；两者独立处理，单个失败不影响另一个
+      // 注入阶段发现的页面级 noindex 在这里补一次过滤
+      if (options.skipNoindexInSitemap && noindexFiles.size > 0) {
+        sitemapPages = sitemapPages.filter((page) => !noindexFiles.has(page.fileRel))
+      }
       const writeOutput = async (relPath: string, content: string): Promise<void> => {
         const target = path.join(outDir, ...relPath.split('/'))
         await mkdir(path.dirname(target), { recursive: true })
@@ -300,7 +315,9 @@ export function seo(input: SeoOptionsInput): Plugin {
             staleShards += await removeStaleSitemapShards(shardDir, base, new Set())
           }
         } catch (error) {
-          logError(`sitemap 写入失败：${error instanceof Error ? error.message : String(error)}`)
+          logError(
+            `sitemap 写入失败（${sitemapRel}）：${error instanceof Error ? error.message : String(error)}`,
+          )
         }
       }
       if (options.robotsTxt) {
@@ -320,7 +337,9 @@ export function seo(input: SeoOptionsInput): Plugin {
             ),
           )
         } catch (error) {
-          logError(`robots.txt 写入失败：${error instanceof Error ? error.message : String(error)}`)
+          logError(
+            `robots.txt 写入失败（${robotsRel}）：${error instanceof Error ? error.message : String(error)}`,
+          )
         }
       }
 
@@ -352,7 +371,9 @@ export function seo(input: SeoOptionsInput): Plugin {
           }
           await writeOutput(options.reportFile, `${JSON.stringify(report, null, 2)}\n`)
         } catch (error) {
-          logError(`报告写入失败：${error instanceof Error ? error.message : String(error)}`)
+          logError(
+            `报告写入失败（${options.reportFile}）：${error instanceof Error ? error.message : String(error)}`,
+          )
         }
       }
 
@@ -411,6 +432,7 @@ export type {
   PerRouteRule,
   ResolvedRobotsOptions,
   ResolvedSeoOptions,
+  RobotsGroupOptions,
   RobotsOptions,
   RouteMatcher,
   SeoOptions,

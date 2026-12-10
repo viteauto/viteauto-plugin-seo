@@ -37,6 +37,7 @@ export interface SeoMetaInput {
 /**
  * 写入单个 meta 标签：
  * - forced 为空且页面已有同名标签 → 原样保留，不覆盖用户手写内容；
+ * - forced 与 fallback 都为空且页面没有该标签 → 不插入空标签；
  * - 否则更新第一个标签并移除重复项，保证重复构建幂等。
  */
 function setMeta(
@@ -49,11 +50,16 @@ function setMeta(
   const head = $('head').first()
   const selector = `meta[${attr}="${key}"]`
   const existing = head.find(selector)
+  const value = forced ?? fallback
   if ((forced === null || forced === undefined) && existing.length > 0) {
     existing.slice(1).remove()
     return
   }
-  const value = forced ?? fallback
+  // 没有可写入的内容时不产生空 meta（如未配置 keywords）
+  if (!value) {
+    existing.remove()
+    return
+  }
   if (existing.length === 0) head.append(`<meta ${attr}="${key}">`)
   head.find(selector).first().attr('content', value)
   head.find(selector).slice(1).remove()
@@ -117,6 +123,14 @@ function setJsonLd(
       .attr({ type: 'application/ld+json', 'data-viteauto-seo': 'jsonld' })
       .text(json),
   )
+}
+
+/** 读取最终 HTML 中 <meta name="robots"> 的 content，用于判断 noindex */
+export function readMetaRobots(html: string): string {
+  const tag = html.match(/<meta[^>]+name=["']robots["'][^>]*>/i)
+  if (!tag) return ''
+  const content = tag[0].match(/content=["']([^"']*)["']/i)
+  return content ? content[1] : ''
 }
 
 /**

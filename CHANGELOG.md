@@ -2,6 +2,20 @@
 
 本项目遵循语义化版本，版本号与 `package.json` 保持一致。
 
+## 0.1.2
+
+修复
+
+- 未配置 `keywords` 且页面也没有该标签时，不再插入空的 `<meta name="keywords" content="">`
+- 页面自己手写的 `<meta name="robots" content="noindex">` 现在同样会从 sitemap 排除（此前只识别配置里的 `metaRobots`）
+- 输出目录没有任何 HTML 时给出明确警告并跳过生成，不再静默产出空 sitemap
+- sitemap / robots / 报告写入失败的错误信息补上具体文件路径
+
+其它
+
+- 从包根导出 `RobotsGroupOptions`，配置 robots 分组时可导入类型
+- README 精简为首屏「介绍 + 30 秒用法」，完整配置与行为说明迁到 `docs/configuration.md`、`docs/behavior.md`
+
 ## 0.1.1
 
 修复
