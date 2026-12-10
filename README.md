@@ -376,6 +376,7 @@ import {
 - HTML 被改写后会重新读取文件修改时间，`lastmod` 始终对应最终产物。
 - `stat` 失败、HTML 解析失败、单页写入失败都只输出警告并继续，不中断构建；sitemap 与 robots 写入互相独立。
 - `dryRun: true` 在任何写入之前返回，既不改写 HTML，也不生成 sitemap / robots。
+- 分片数量减少或从分片切回单文件时，构建会自动清理上次遗留的 `sitemap-N.xml`（只匹配同名 `-数字.xml`，不动其它文件）。
 - Vite dev 模式不执行（`apply: 'build'`），只在生产构建后运行。
 
 ## 开发
@@ -386,6 +387,13 @@ npm run build       # tsup 打包到 dist/（ESM + CJS + d.ts）
 npm run typecheck   # tsc --noEmit
 npm test            # 自动 build 后运行 node:test 集成测试
 ```
+
+## 贡献者
+
+- 维护者：[科技酱 (TechSauce)](https://www.asoe.cn) · techsauce@tech.asoe.cn
+- 贡献者：[@techjiang](https://github.com/techjiang) · techsauce@tech.asoe.cn
+
+问题反馈与合并请求请提交到 [Issues](https://github.com/viteauto/viteauto-plugin-seo/issues)，变更记录见 [CHANGELOG.md](https://github.com/viteauto/viteauto-plugin-seo/blob/main/CHANGELOG.md)。
 
 ## 许可证
 

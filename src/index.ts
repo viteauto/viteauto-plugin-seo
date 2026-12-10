@@ -1,4 +1,4 @@
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, stat, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { ConfigEnv, Plugin, ResolvedConfig } from 'vite'
 import type { AlternateLink } from './html'
@@ -266,20 +266,24 @@ export function seo(input: SeoOptionsInput): Plugin {
         await mkdir(path.dirname(target), { recursive: true })
         await writeFile(target, content, 'utf-8')
       }
+      let staleShards = 0
 
       if (options.sitemap) {
         try {
           const limit = options.maxUrlsPerSitemap
+          const dir = path.posix.dirname(sitemapRel)
+          const base = path.posix.basename(sitemapRel).replace(/\.xml$/i, '') || 'sitemap'
+          const shardDir = path.join(outDir, ...(dir === '.' ? [] : dir.split('/')))
           if (limit > 0 && sitemapPages.length > limit) {
             // 超过阈值：按 URL 排序切片，sitemap.xml 改为索引文件
             const sorted = sitemapPages.slice().sort((a, b) => a.url.localeCompare(b.url))
-            const dir = path.posix.dirname(sitemapRel)
-            const base = path.posix.basename(sitemapRel).replace(/\.xml$/i, '') || 'sitemap'
             const entries: Array<{ url: string; lastmod: Date }> = []
+            const keep = new Set<string>()
             for (let i = 0, offset = 0; offset < sorted.length; i++, offset += limit) {
               const chunk = sorted.slice(offset, offset + limit)
               const rel = `${dir === '.' ? '' : `${dir}/`}${base}-${i + 1}.xml`
               await writeOutput(rel, buildSitemap(chunk, options.lastmodFormat))
+              keep.add(path.posix.basename(rel))
               entries.push({
                 url: buildAbsoluteUrl(options.siteUrl, basePath, `/${rel}`),
                 lastmod: chunk.reduce(
@@ -289,8 +293,11 @@ export function seo(input: SeoOptionsInput): Plugin {
               })
             }
             await writeOutput(sitemapRel, buildSitemapIndex(entries, options.lastmodFormat))
+            staleShards += await removeStaleSitemapShards(shardDir, base, keep)
           } else {
             await writeOutput(sitemapRel, buildSitemap(sitemapPages, options.lastmodFormat))
+            // 页面数回落后不再分片，上次构建遗留的分片会被索引文件抛弃，需清理掉
+            staleShards += await removeStaleSitemapShards(shardDir, base, new Set())
           }
         } catch (error) {
           logError(`sitemap 写入失败：${error instanceof Error ? error.message : String(error)}`)
@@ -338,6 +345,7 @@ export function seo(input: SeoOptionsInput): Plugin {
               options.sitemap && options.maxUrlsPerSitemap > 0
                 ? Math.ceil(sitemapPages.length / options.maxUrlsPerSitemap)
                 : 0,
+            staleShardsRemoved: staleShards,
             canonical: options.canonical,
             hreflangLanguages: Object.keys(options.hreflang).length,
             durationMs: Date.now() - startedAt,
@@ -362,6 +370,36 @@ export function seo(input: SeoOptionsInput): Plugin {
       }
     },
   }
+}
+
+/**
+ * 清理上次构建遗留、本次不再引用的 sitemap 分片（如 sitemap-3.xml）。
+ * 只匹配 `<base>-<数字>.xml`，不会碰用户自己的其它 XML 文件。
+ */
+async function removeStaleSitemapShards(
+  dir: string,
+  base: string,
+  keep: Set<string>,
+): Promise<number> {
+  let names: string[]
+  try {
+    names = await readdir(dir)
+  } catch {
+    // 目录不存在说明本次也没写分片
+    return 0
+  }
+  const pattern = new RegExp(`^${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-\\d+\\.xml$`, 'i')
+  let removed = 0
+  for (const name of names) {
+    if (!pattern.test(name) || keep.has(name)) continue
+    try {
+      await unlink(path.join(dir, name))
+      removed++
+    } catch {
+      // 删除失败不阻断构建，下次构建会再次尝试
+    }
+  }
+  return removed
 }
 
 /** 类型辅助函数：在 vite.config.ts 中书写配置时获得完整提示 */

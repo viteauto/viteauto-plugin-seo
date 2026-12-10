@@ -1,10 +1,21 @@
 {
   "name": "viteauto-plugin-seo",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "ViteAuto 生态 · Vite 构建期自动生成 sitemap.xml、robots.txt，并注入 description / robots / keywords 等 SEO meta",
   "type": "module",
   "license": "MIT",
-  "author": "科技酱 (TechSauce)",
+  "author": {
+    "name": "科技酱 (TechSauce)",
+    "email": "techsauce@tech.asoe.cn",
+    "url": "https://www.asoe.cn"
+  },
+  "contributors": [
+    {
+      "name": "techjiang",
+      "email": "techsauce@tech.asoe.cn",
+      "url": "https://github.com/techjiang"
+    }
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/viteauto/viteauto-plugin-seo.git"

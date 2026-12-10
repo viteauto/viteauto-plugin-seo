@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
+import path from 'node:path'
 import test from 'node:test'
 import { seo } from '../dist/index.js'
 import { cleanup, createFixture, existsInDist, readDist, runSeo } from './helpers.mjs'
@@ -307,6 +308,66 @@ test('maxUrlsPerSitemap 生成索引与分片', async () => {
   assert.equal((await readDist(root, 'sitemap-1.xml').then((s) => s.match(/<url>/g) || [])).length, 2)
   assert.equal((await readDist(root, 'sitemap-3.xml').then((s) => s.match(/<url>/g) || [])).length, 1)
   assert.match(await readDist(root, 'robots.txt'), /Sitemap: https:\/\/example\.com\/sitemap\.xml/)
+})
+
+test('页面减少后遗留的 sitemap 分片会被清理', async () => {
+  const pages = Object.fromEntries(
+    Array.from({ length: 5 }, (_, i) => [
+      `p${i}.html`,
+      `<!doctype html><html><head><title>P${i}</title></head></html>`,
+    ]),
+  )
+  const root = await fixture(pages)
+  await runSeo(root, { maxUrlsPerSitemap: 2 })
+  assert.ok(await existsInDist(root, 'sitemap-3.xml'))
+
+  // 删掉两页后分片只剩 2 个，第 3 个必须被清掉
+  await rm(path.join(root, 'dist', 'p3.html'))
+  await rm(path.join(root, 'dist', 'p4.html'))
+  await runSeo(root, { maxUrlsPerSitemap: 2 })
+
+  assert.equal(await existsInDist(root, 'sitemap-3.xml'), false)
+  assert.ok(await existsInDist(root, 'sitemap-2.xml'))
+  const index = await readDist(root, 'sitemap.xml')
+  assert.doesNotMatch(index, /sitemap-3\.xml/)
+})
+
+test('切回单文件时全部分片被清理，且不影响用户自建 XML', async () => {
+  const pages = Object.fromEntries(
+    Array.from({ length: 4 }, (_, i) => [
+      `p${i}.html`,
+      `<!doctype html><html><head><title>P${i}</title></head></html>`,
+    ]),
+  )
+  const root = await fixture(pages)
+  await runSeo(root, { maxUrlsPerSitemap: 2 })
+  assert.ok(await existsInDist(root, 'sitemap-2.xml'))
+
+  // 用户自己的 feed.xml 不该被误删
+  await writeFile(path.join(root, 'dist', 'feed.xml'), '<rss/>', 'utf-8')
+  await runSeo(root, { maxUrlsPerSitemap: 0 })
+
+  assert.equal(await existsInDist(root, 'sitemap-1.xml'), false)
+  assert.equal(await existsInDist(root, 'sitemap-2.xml'), false)
+  assert.match(await readDist(root, 'sitemap.xml'), /<urlset /)
+  assert.match(await readDist(root, 'feed.xml'), /<rss\/>/)
+})
+
+test('报告记录已清理的分片数量', async () => {
+  const pages = Object.fromEntries(
+    Array.from({ length: 6 }, (_, i) => [
+      `p${i}.html`,
+      `<!doctype html><html><head><title>P${i}</title></head></html>`,
+    ]),
+  )
+  const root = await fixture(pages)
+  await runSeo(root, { maxUrlsPerSitemap: 2, reportFile: 'seo.json' })
+  await rm(path.join(root, 'dist', 'p4.html'))
+  await rm(path.join(root, 'dist', 'p5.html'))
+  await runSeo(root, { maxUrlsPerSitemap: 2, reportFile: 'seo.json' })
+
+  const report = JSON.parse(await readDist(root, 'seo.json'))
+  assert.equal(report.staleShardsRemoved, 1)
 })
 
 test('类型声明从包根导出', async () => {
