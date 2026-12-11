@@ -65,7 +65,7 @@ npm test            # 自动 build 后运行 node:test 集成测试
 
 ## 贡献者
 
-[科技酱 (TechSauce)](https://github.com/techjiang) · techsauce@tech.asoe.cn
+[科技酱](https://github.com/techjiang)
 
 问题反馈与合并请求请提交到 [Issues](https://github.com/viteauto/viteauto-plugin-seo/issues)。
 

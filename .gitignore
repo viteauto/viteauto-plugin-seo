@@ -7,3 +7,7 @@ dist/
 .vscode/
 .idea/
 .tmp-*
+
+# 本地发布凭据，禁止提交
+.npmrc.publish
+.npmrc.tmp

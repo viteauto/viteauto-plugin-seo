@@ -1,6 +1,6 @@
 {
   "name": "viteauto-plugin-seo",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "ViteAuto 生态 · Vite 构建期自动生成 sitemap.xml、robots.txt，并注入 description / robots / keywords 等 SEO meta",
   "type": "module",
   "license": "MIT",

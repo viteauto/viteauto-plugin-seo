@@ -2,6 +2,12 @@
 
 本项目遵循语义化版本，版本号与 `package.json` 保持一致。
 
+## 0.1.4
+
+文档
+
+- README「贡献者」只保留超链接名称：`[科技酱](https://github.com/techjiang)`
+
 ## 0.1.3
 
 文档
