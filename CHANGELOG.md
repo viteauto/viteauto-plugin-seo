@@ -2,6 +2,12 @@
 
 本项目遵循语义化版本，版本号与 `package.json` 保持一致。
 
+## 0.1.3
+
+文档
+
+- README「贡献者」改为名称超链接写法（`[科技酱 (TechSauce)](https://github.com/techjiang)`），不再拆成「维护者 / 贡献者」两行
+
 ## 0.1.2
 
 修复
